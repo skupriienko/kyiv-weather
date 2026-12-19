@@ -22,7 +22,7 @@ SAMPLE_HTML = """
 
 
 def test_create_timestamp_uses_kyiv_timezone() -> None:
-    utc_dt = datetime.datetime(2026, 12, 8, 10, 30, tzinfo=datetime.timezone.utc)
+    utc_dt = datetime.datetime(2026, 12, 8, 10, 30, tzinfo=datetime.UTC)
     # In December, Kyiv is UTC+2 -> 12:30
     assert scraper.create_timestamp(utc_dt) == "2026-12-08-12-30"
 
@@ -42,8 +42,12 @@ def test_parse_weather_html_raises_on_missing_elements() -> None:
 
 
 def test_create_csv_writes_file(tmp_path: Path) -> None:
-    df = pd.DataFrame([{"date": "2026-12-08-12-30", "city": "Kyiv", "current_weather": "+12°C"}])
-    out_path = scraper.create_csv(df, "weather_kyiv", output_dir=tmp_path, timestamp="2026-12-08-12-30")
+    df = pd.DataFrame(
+        [{"date": "2026-12-08-12-30", "city": "Kyiv", "current_weather": "+12°C"}]
+    )
+    out_path = scraper.create_csv(
+        df, "weather_kyiv", output_dir=tmp_path, timestamp="2026-12-08-12-30"
+    )
     assert out_path.exists()
     loaded = pd.read_csv(out_path)
     assert loaded.loc[0, "city"] == "Kyiv"

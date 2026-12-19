@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import datetime
-from pathlib import Path
 import urllib.request
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from bs4 import BeautifulSoup
 import pandas as pd
+from bs4 import BeautifulSoup
 
 KYIV_URL = "https://meteo.gov.ua/en/33345"
 DEFAULT_HEADERS = {
@@ -24,7 +24,7 @@ DEFAULT_HEADERS = {
 def url_request(url: str, timeout: int = 15) -> str:
     """Fetch HTML content from ``url`` with an explicit timeout."""
     request = urllib.request.Request(url, headers=DEFAULT_HEADERS)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310
         status_code = getattr(response, "status", 200)
         if not (200 <= status_code < 300):
             raise RuntimeError(f"Unexpected HTTP status {status_code} for {url}")
@@ -33,9 +33,9 @@ def url_request(url: str, timeout: int = 15) -> str:
 
 def create_timestamp(now: datetime.datetime | None = None) -> str:
     """Return a ``YYYY-MM-DD-HH-MM`` timestamp in the Europe/Kyiv timezone."""
-    utc_now = now or datetime.datetime.now(tz=datetime.timezone.utc)
+    utc_now = now or datetime.datetime.now(tz=datetime.UTC)
     if utc_now.tzinfo is None:
-        utc_now = utc_now.replace(tzinfo=datetime.timezone.utc)
+        utc_now = utc_now.replace(tzinfo=datetime.UTC)
     kyiv_now = utc_now.astimezone(ZoneInfo("Europe/Kyiv"))
     return kyiv_now.strftime("%Y-%m-%d-%H-%M")
 
@@ -74,7 +74,9 @@ def main(url: str = KYIV_URL, output_dir: str | Path = "result_csv") -> Path:
     html = url_request(url)
     record = parse_weather_html(html)
     weather_df = pd.DataFrame([record])
-    out_path = create_csv(weather_df, "weather_kyiv", output_dir=output_dir, timestamp=record["date"])
+    out_path = create_csv(
+        weather_df, "weather_kyiv", output_dir=output_dir, timestamp=record["date"]
+    )
     print(f"File '{out_path}' was created successfully!")
     return out_path
 

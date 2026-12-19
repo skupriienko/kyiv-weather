@@ -1,12 +1,12 @@
 """Runnable offline quickstart for kyiv-weather."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import ukraine_kyiv_weather_scraper as scraper  # noqa: E402
+import ukraine_kyiv_weather_scraper as scraper
 
 
 def main() -> None:

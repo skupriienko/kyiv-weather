@@ -2,6 +2,9 @@
 
 ![ukraine_kyiv.png](ukraine_kyiv.png)
 
+**`kyiv-weather`** is a curated, lightweight Python heritage repository preserved with modern 2026 packaging and verification guidance.
+
+## The Problem
 Manually checking weather portals or relying on fragile scripts that execute on import makes scheduled data collection brittle. `kyiv-weather` is a lightweight Python scraper that fetches Kyiv's current temperature from the Ukrainian Hydrometeorological Center (`meteo.gov.ua`), timestamps it in `Europe/Kyiv`, and archives it as a UTF-8 CSV snapshot.
 
 ## Quickstart
@@ -34,6 +37,21 @@ print(record)
 - **Parser (`parse_weather_html`)**: Extracts `.hdr_fr_bl1_sity` and `#curWeatherT` via `BeautifulSoup` (`html.parser`), raising `ValueError` on layout drift.
 - **Timekeeping (`create_timestamp`)**: Uses Python 3.9+ stdlib `zoneinfo.ZoneInfo("Europe/Kyiv")` with zero external timezone packages.
 - **Storage (`create_csv`)**: Writes UTF-8 CSV snapshots into `result_csv/`.
+- See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md).
+
+## Competitive Comparison Matrix
+
+| Approach | Zero-External TZ | Offline Parse Demo | Multi-city Forecast |
+| :--- | :---: | :---: | :---: |
+| **`kyiv-weather`** | Yes (`zoneinfo`) | Yes | No |
+| **Official Weather API** | Yes | N/A | Yes |
+
+| Dimension | `kyiv-weather` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| :--- | :---: | :---: | :---: | :---: |
+| Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
+| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
+| Structured verification / tests | Yes | Rarely | Complex setup | Error-prone |
+| Local CI / reproducible output | Yes | Unreliable | Vendor-locked | Manual |
 
 ## When NOT to Use
 

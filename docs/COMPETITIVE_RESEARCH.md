@@ -1,90 +1,96 @@
-# Competitive Research — kyiv-weather
+# Competitive Research: kyiv-weather
 
-## Executive Summary
+**Document Type:** Weather Data API & Python Scraper Ecosystem Analysis  
+**Target System:** `kyiv-weather` — lightweight heritage Python script fetching Kyiv's current temperature from `meteo.gov.ua`, timestamping with `zoneinfo.ZoneInfo("Europe/Kyiv")`, and archiving UTF-8 CSV snapshots.
 
-`kyiv-weather` occupies a focused niche for developers and teams who prefer deterministic, lightweight, locally runnable heritage tooling over heavyweight hosted platforms or fragile ad-hoc scripts. This document synthesizes primary ecosystem references, compares `kyiv-weather` across key engineering dimensions, and outlines when alternative tools are the better fit.
+---
 
-## Key Research Findings
+## 1. Executive Summary
 
-1. **Zero-Toolchain & Fast Local Execution (`astral-sh/uv`, `astral-sh/ruff`):** Modern Python ecosystems strongly favor fast, self-contained local tools with reproducible environments and minimal setup friction — https://github.com/astral-sh/uv and https://github.com/astral-sh/ruff.
-2. **Typed Interfaces & Schema Validation (`pydantic`, `PyO3`):** Separating strict validation boundaries from core logic eliminates silent data drift across Python and compiled Rust cores — https://github.com/PyO3/pyo3 and https://github.com/pydantic/pydantic-core.
-3. **Standardized Tool Protocols (`MCP`):** Exposing deterministic capabilities over stdio JSON-RPC 2.0 via the official Model Context Protocol SDK simplifies integration with AI coding agents — https://github.com/modelcontextprotocol/python-sdk and https://gofastmcp.com/.
-4. **Orchestration vs. Verification (`LangGraph`, `CrewAI`, `AutoGen`):** Large multi-agent frameworks excel at runtime state management and role routing, while specialized libraries remain preferable for deterministic pre-flight verification and static analysis — https://github.com/langchain-ai/langgraph, https://github.com/crewAIInc/crewAI, and https://github.com/microsoft/autogen.
-5. **Hybrid Lexical + Structural Retrieval & Plugin Isolation (`pluggy`):** Combining exact lexical matching or deterministic rules with clean plugin entry points preserves maintainability without bloating core runtimes — https://github.com/pytest-dev/pluggy and https://github.com/ray-project/ray.
+While single-page HTML scrapers are simple for learning and archival snapshots, production weather applications rely on structured APIs that avoid brittle CSS selectors and supply global forecasts and historical time series. The four leading Python-friendly weather APIs are **`Open-Meteo`**, **`OpenWeatherMap`**, **`Tomorrow.io`**, and **`Visual Crossing`**.
 
-## Competitor Profiles
+`kyiv-weather` is intentionally preserved as a **zero-API-key heritage example** demonstrating clean stdlib `urllib.request` timeouts, explicit `ValueError` checks on DOM drift, stdlib `zoneinfo` timekeeping, and offline fixture testing.
 
-### 1. Ad-hoc Scripts & Manual Workflows
-- **Strengths:** Zero initial abstraction overhead for one-off tasks.
-- **Weaknesses:** Brittle parsing, no regression fixtures, poor reproducibility across machines, and no structured reporting.
+---
 
-### 2. Heavyweight Frameworks & Orchestrators (`LangGraph`, `CrewAI`, `Ray`)
-- **Strengths:** Rich ecosystem integrations, distributed scheduling, durable checkpointing, and hosted observability options.
-- **Weaknesses:** High dependency footprint, steep learning curve, and unnecessary runtime overhead for focused local tasks.
+## 2. Key Research Findings
 
-### 3. Hosted SaaS APIs & Cloud Platforms
-- **Strengths:** Managed infrastructure, automatic upstream updates, and enterprise SLAs.
-- **Weaknesses:** Network dependency, recurring cost, vendor lock-in, and data egress constraints for sensitive local inputs.
+1. **`Open-Meteo` (~6.9k+ GitHub stars) is the top open-source weather API.** Free for non-commercial use with **no API key required**, it aggregates official national models (ECMWF, GFS, DWD, MeteoFrance) and ships official Python SDKs supporting fast FlatBuffers.
+   - Source: https://github.com/open-meteo/open-meteo
+2. **`OpenWeatherMap` (`pyOWM`) offers a mature developer ecosystem.** Widely used across Python CLI tools, it exposes OneCall 3.0, air pollution, UV index, and agricultural soil data with a rate-limited free tier.
+   - Source: https://github.com/csparpa/pyowm
+3. **`Tomorrow.io` targets hyper-local operational weather alerts.** Designed for aviation, energy, logistics, and insurance, it provides minute-by-minute precipitation tracking via REST and ETL connectors.
+   - Source: https://www.tomorrow.io/weather-api/
+4. **`Visual Crossing` unifies historical records and future forecasts.** Its Timeline API returns clean CSV/JSON outputs spanning past and future dates with a 1,000-request/day free tier and community wrapper `pyVisualCrossing`.
+   - Source: https://github.com/briis/pyVisualCrossing
+5. **Python 3.9+ stdlib `zoneinfo` replaces third-party timezone packages.** Using `ZoneInfo("Europe/Kyiv")` handles DST transitions deterministically without requiring `pytz`.
+   - Source: https://docs.python.org/3/library/zoneinfo.html
+6. **Ukrainian Hydrometeorological Center (`meteo.gov.ua`) serves official local observations.** As a public HTML portal without a developer REST API, scraping requires explicit timeouts and layout-drift detection.
+   - Source: https://www.meteo.gov.ua/
 
-### 4. Standard Ecosystem Tooling (`uv`, `ruff`, `polars`, `pluggy`)
-- **Strengths:** Industry-standard performance, broad community maintenance, and clean CLI UX.
-- **Weaknesses:** General-purpose building blocks that do not replace domain-specific schemas, fixtures, or governance checks.
+---
 
-## Multi-Dimensional Comparison Matrix
+## 3. Competitor Profiles
 
-| Dimension | `kyiv-weather` | Ad-hoc Scripts | Heavyweight Frameworks | Hosted SaaS APIs |
-| :--- | :---: | :---: | :---: | :---: |
-| Offline local execution | Yes | Partial | Partial | No |
-| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
-| Reproducible fixture verification | Yes | Rarely | Yes (complex) | Vendor-managed |
-| Deterministic output | Yes | Unreliable | Config-dependent | Often opaque |
-| Setup time (< 5 min) | Yes | Yes | No | Account required |
-| Data privacy / zero egress | Yes | Yes | Yes | No |
-| Domain-specific focus | Yes | One-off | General-purpose | Variable |
+### 3.1 `Open-Meteo` (`open-meteo/open-meteo`)
 
-## When to Choose Competitors Instead
+- **Architecture:** Open-source weather API server and time-series backend aggregating national numerical models.
+- **Strengths:** No API key for non-commercial use, official Python SDKs, historical archive, and ~6.9k+ GitHub stars.
+- **Gaps vs `kyiv-weather`:** Overkill if you only want a minimal single-file HTML-scraping heritage demo for `meteo.gov.ua`.
+- **Source:** https://github.com/open-meteo/open-meteo
 
-- Choose **hosted SaaS APIs** when you require managed SLAs, live upstream network feeds, or compliance certifications outside a local CI runner.
-- Choose **`LangGraph` / `Ray`** when orchestrating distributed multi-node workflows, durable checkpointed state, or GPU-scale compute.
-- Choose **`uv` / `ruff` / `polars`** for general Python packaging, linting, and high-throughput tabular DataFrame processing.
-- Choose **quick ad-hoc scripts** for one-time throwaway explorations that will never be rerun or shared with a team.
+### 3.2 `OpenWeatherMap` (`csparpa/pyowm`)
 
-## Recommendations for Maintainers
+- **Architecture:** REST API with mature Python wrapper (`pyOWM`).
+- **Strengths:** Broad global coverage, air quality, UV index, and extensive community CLI examples.
+- **Gaps vs `kyiv-weather`:** Requires API key registration and rate-limit management.
+- **Source:** https://github.com/csparpa/pyowm
 
-1. Keep `README.md` quickstarts copy-pasteable and runnable offline in under 30 seconds.
-2. Pair legacy compatibility notes with pointers to modern 2026 ecosystem tools (`uv`, `ruff`, `polars`).
-3. Maintain fixture-based regression tests to catch upstream format or schema changes early.
+### 3.3 `Tomorrow.io`
 
-## Primary Sources
+- **Architecture:** Enterprise REST weather intelligence platform.
+- **Strengths:** Hyper-local minute-by-minute precipitation and operational risk alerts.
+- **Gaps vs `kyiv-weather`:** Requires API key and commercial tier for heavy usage.
+- **Source:** https://www.tomorrow.io/weather-api/
 
-- `astral-sh/uv`: https://github.com/astral-sh/uv
-- `astral-sh/ruff`: https://github.com/astral-sh/ruff
-- `PyO3/pyo3`: https://github.com/PyO3/pyo3
-- `modelcontextprotocol/python-sdk`: https://github.com/modelcontextprotocol/python-sdk
-- `langchain-ai/langgraph`: https://github.com/langchain-ai/langgraph
-- `crewAIInc/crewAI`: https://github.com/crewAIInc/crewAI
-- `microsoft/autogen`: https://github.com/microsoft/autogen
-- `pytest-dev/pluggy`: https://github.com/pytest-dev/pluggy
-- `ray-project/ray`: https://github.com/ray-project/ray
+### 3.4 `Visual Crossing` (`briis/pyVisualCrossing`)
 
-## Adoption & Migration Checklist
+- **Architecture:** Unified historical + forecast Timeline API with CSV/JSON responses.
+- **Strengths:** Seamless historical gaps and generous free tier (1,000 req/day).
+- **Gaps vs `kyiv-weather`:** Requires API key registration.
+- **Source:** https://github.com/briis/pyVisualCrossing
 
-1. Start with the offline quickstart fixture (`examples/`) to validate local compatibility before integrating into CI.
-2. Benchmark runtime and output size against your existing scripts on representative inputs.
-3. Keep fallback alternatives documented for edge cases outside the repository's scope (see `When NOT to Use`).
-4. Review open-source license terms (`LICENSE`) and third-party dependency policies prior to production adoption.
+---
 
-## Summary Decision Guide
+## 4. Multi-Dimensional Comparison Matrix
 
-| If Your Primary Need Is... | Recommended Option | Rationale |
-| :--- | :--- | :--- |
-| Fast, deterministic local execution | This repository | Minimal deps, offline-first, reproducible fixtures |
-| Managed enterprise SLA & live feeds | Hosted SaaS API | Offloads uptime, compliance, and upstream updates |
-| Distributed multi-node orchestration | `LangGraph` / `Ray` | Built for checkpointing, scaling, and cluster scheduling |
-| One-off throwaway script | Plain Python stdlib | Lowest upfront complexity for non-recurring tasks |
+| Dimension | `kyiv-weather` | `Open-Meteo` | `OpenWeatherMap` | `Tomorrow.io` | `Visual Crossing` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **API key required** | No | No (non-comm.) | Yes | Yes | Yes |
+| **Multi-city global coverage** | No (Kyiv only) | Yes | Yes | Yes | Yes |
+| **Historical time-series** | CSV snapshots | Built-in | Paid/tier | Paid/tier | Built-in |
+| **Multi-day forecast** | No | Built-in | Built-in | Built-in | Built-in |
+| **Zero-external timezone (`zoneinfo`)** | Yes | ISO-8601 | Epoch/ISO | ISO-8601 | ISO-8601 |
+| **Offline parse fixture demo** | Built-in | N/A | N/A | N/A | N/A |
+| **Air quality / UV index** | No | Separate API | Built-in | Built-in | Limited |
+| **Layout-drift resilience** | Selector-based | Stable JSON | Stable JSON | Stable JSON | Stable JSON |
 
-## Benchmark & Maintenance Notes
+---
 
-- Re-run competitive benchmarks whenever major upstream releases land in referenced ecosystems.
-- Verify external citation links periodically to keep primary sources accurate and live.
-- Compare both cold-start latency and dependency install size when evaluating alternatives.
+## 5. When Competitors Are Strictly Superior
+
+- Choose **`Open-Meteo`** for any new open-source or non-commercial Python project needing global forecasts, historical weather, and zero API keys.
+- Choose **`OpenWeatherMap`** when you need air-quality, UV index, or mature community wrappers like `pyOWM`.
+- Choose **`Tomorrow.io`** for hyper-local operational alerting in aviation, energy, or logistics.
+- Choose **`Visual Crossing`** for unified historical + forecast CSV/JSON timelines.
+
+---
+
+## 6. Verified Primary Sources
+
+- https://github.com/open-meteo/open-meteo
+- https://github.com/csparpa/pyowm
+- https://www.tomorrow.io/weather-api/
+- https://github.com/briis/pyVisualCrossing
+- https://docs.python.org/3/library/zoneinfo.html
+- https://www.meteo.gov.ua/

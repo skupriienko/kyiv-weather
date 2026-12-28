@@ -41,17 +41,13 @@ print(record)
 
 ## Competitive Comparison Matrix
 
-| Approach | Zero-External TZ | Offline Parse Demo | Multi-city Forecast |
-| :--- | :---: | :---: | :---: |
-| **`kyiv-weather`** | Yes (`zoneinfo`) | Yes | No |
-| **Official Weather API** | Yes | N/A | Yes |
-
-| Dimension | `kyiv-weather` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| Approach | Zero-External TZ | Offline Parse Demo | Multi-City Forecast | API Key Required |
 | :--- | :---: | :---: | :---: | :---: |
-| Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
-| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
-| Structured verification / tests | Yes | Rarely | Complex setup | Error-prone |
-| Local CI / reproducible output | Yes | Unreliable | Vendor-locked | Manual |
+| **`kyiv-weather`** | Yes (`zoneinfo`) | Yes (`parse_weather_html`) | No (Kyiv only) | No |
+| **`Open-Meteo`** | Yes (REST/JSON) | N/A | Yes (global) | No (non-commercial) |
+| **`OpenWeatherMap`** (`pyOWM`) | Yes (API) | N/A | Yes (global) | Yes (free tier) |
+| **`Tomorrow.io`** | Yes (API) | N/A | Yes (hyper-local) | Yes (free tier) |
+| **`Visual Crossing`** | Yes (API) | N/A | Yes (historical+fcst) | Yes (free tier) |
 
 ## When NOT to Use
 

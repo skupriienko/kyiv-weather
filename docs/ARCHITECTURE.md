@@ -1,80 +1,85 @@
-# Architecture — kyiv-weather
+# Architecture: kyiv-weather
 
-## Overview
+This document specifies the internal architecture, HTTP fetcher, HTML parser, `zoneinfo` timekeeping, UTF-8 CSV archival, and AIAG-VDA FMEA for the **`kyiv-weather`** heritage repository.
 
-`kyiv-weather` is structured as a modular, locally verifiable heritage repository following strict separation between data ingestion/parsing, deterministic core logic, and output serialization/reporting.
+---
 
-## System Pipeline
+## 1. Architectural Overview
+
+`kyiv-weather` is a lightweight heritage Python script designed to fetch Kyiv's current temperature from the Ukrainian Hydrometeorological Center (`meteo.gov.ua`), timestamp it deterministically in `Europe/Kyiv` via Python stdlib `zoneinfo`, and archive snapshots as UTF-8 CSV files inside `result_csv/`.
+
+---
+
+## 2. End-to-End Fetch, Parse & Archive Pipeline
 
 ```text
-+--------------------+     +-----------------------+     +----------------------+
-|   Inputs / Specs   | --> |   Core Logic / Parse  | --> |  Verified Outputs    |
-| (files, args, API) |     | (deterministic rules) |     | (JSON, CSV, CLI/MCP) |
-+--------------------+     +-----------------------+     +----------------------+
-                                       |
-                                       v
-                           +-----------------------+
-                           |  Validation & Guards  |
-                           | (bounds, schema, SHA) |
-                           +-----------------------+
+  +----------------------------+     +----------------------------+
+  | meteo.gov.ua HTML          | --> | url_request()              |
+  | (live or offline fixture)  |     | urllib.request (15s timeout|
+  +----------------------------+     | Accept-Language: uk-UA)    |
+                                     +-------------+--------------+
+                                                   |
+                                                   v
+                                     +----------------------------+
+                                     | parse_weather_html()       |
+                                     | BeautifulSoup (html.parser)|
+                                     | .hdr_fr_bl1_sity           |
+                                     | #curWeatherT               |
+                                     +-------------+--------------+
+                                                   |
+                                                   v
+                                     +----------------------------+
+                                     | create_timestamp()         |
+                                     | ZoneInfo("Europe/Kyiv")    |
+                                     +-------------+--------------+
+                                                   |
+                                                   v
+                                     +----------------------------+
+                                     | create_csv()               |
+                                     | result_csv/weather_kyiv_*  |
+                                     | UTF-8 CSV Snapshot         |
+                                     +----------------------------+
 ```
 
-## Module Responsibilities
+---
 
-| Layer | Responsibility | Failure Boundary |
-| :--- | :--- | :--- |
-| Input / Parser | Reads local files, CLI flags, or structured payloads | Fails closed on malformed input or missing paths |
-| Core Engine | Applies deterministic domain logic and invariants | Pure functions; no silent exception swallowing |
-| Output / Export | Formats UTF-8 CSV, Markdown, JSON, or MCP responses | Atomic writes and deterministic ordering |
-| Verification | Automated tests and offline quickstart fixtures | CI-reproducible with zero external credentials |
+## 3. Core Module Responsibilities
 
-## Data Flow & Design Principles
+| File / Symbol | Responsibility |
+| :--- | :--- |
+| `ukraine_kyiv_weather_scraper.py` | Main script containing `url_request()`, `parse_weather_html()`, `create_timestamp()`, and `create_csv()`. |
+| `url_request()` | Fetches `meteo.gov.ua` using stdlib `urllib.request` with explicit 15-second timeout and `Accept-Language: uk-UA`. |
+| `parse_weather_html()` | Parses `.hdr_fr_bl1_sity` and `#curWeatherT` via `BeautifulSoup` (`html.parser`), raising `ValueError` on layout drift. |
+| `create_timestamp()` | Formats local Kyiv timestamps using Python 3.9+ stdlib `zoneinfo.ZoneInfo("Europe/Kyiv")`. |
+| `create_csv()` | Appends or writes UTF-8 CSV snapshots into `result_csv/`. |
+| `examples/quickstart.py` | Offline parsing demo verifying `parse_weather_html()` without network access. |
 
-- **Offline-First:** Core functionality executes locally without requiring live third-party services.
-- **Clean Boundaries:** Parsing, computation, and I/O remain decoupled for straightforward unit testing.
-- **Explicit Errors:** Invalid inputs raise descriptive exceptions rather than silently producing corrupted output.
-- **Minimal Dependencies:** Relies on standard library primitives and well-maintained ecosystem packages.
-- **Documentation Sync:** Architecture diagrams and CLI/API tables stay aligned with repository entry points.
+---
 
-## Failure Modes & Effects Analysis (AIAG-VDA FMEA)
+## 4. AIAG-VDA Failure Mode & Effects Analysis (FMEA)
 
-| ID | Failure Mode | Effect | S | O | D | Action Priority | Mitigation |
-| :--- | :--- | :--- | :-: | :-: | :-: | :-: | :--- |
-| F-01 | Malformed or unexpected input format | Parse error or incorrect output | 7 | 4 | 2 | Medium | Validate schema/inputs up front; fail closed |
-| F-02 | Missing optional runtime dependency | Feature unavailable at runtime | 5 | 4 | 2 | Low | Guard optional imports and provide clear install hint |
-| F-03 | Upstream markup or spec drift | Selector or contract mismatch | 6 | 4 | 3 | Medium | Pin offline test fixtures and surface explicit errors |
-| F-04 | Unbounded resource usage on large input | High latency or memory spike | 6 | 3 | 2 | Low | Enforce explicit timeouts and input size caps |
-| F-05 | Silent exception or partial write | Corrupted output artifact | 8 | 2 | 2 | Low | Propagate errors and avoid partial overwrite |
+| Failure Mode | Potential Effect | Root Cause | Severity | Mitigation | Verification |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Upstream markup change | Parse failure | `meteo.gov.ua` redesign | Medium | Explicit `ValueError` on missing selector | Offline fixture test |
+| Network hang | Stuck cron job | Missing HTTP timeout | Medium | Explicit 15s timeout in `url_request()` | Code review |
+| Wrong timezone/DST | Misaligned timestamps | Hardcoded UTC offset | Low | Stdlib `ZoneInfo("Europe/Kyiv")` | Timestamp unit test |
+| Side effects on import | Unintended live scrape | Missing `__main__` guard | Medium | Clean function separation + guard | Import test |
 
-## Extension Points
+---
 
-- Add new fixture-backed tests under `tests/` whenever introducing parser or engine rules.
-- Keep examples under `examples/` runnable offline so users can verify behavior in under 30 seconds.
-- Document breaking interface changes in `CHANGELOG.md` and update `README.md` Quickstart snippets.
+## 5. Related Documentation
 
-## See Also
+- [README](../README.md) — overview, quickstart, programmatic usage, and competitive matrix
+- [Competitive Research](COMPETITIVE_RESEARCH.md) — comparison vs `Open-Meteo`, `OpenWeatherMap`, `Tomorrow.io`, and `Visual Crossing`
+- [Changelog](../CHANGELOG.md) — historical preservation notes
 
-- [README](../README.md)
-- [Competitive Research](COMPETITIVE_RESEARCH.md)
+## 6. Operational Constraints
 
-## Security & Reliability Checklist
+- Heritage single-city scraper: not a multi-day forecast or multi-city meteorological feed.
+- Relies on CSS selectors (`.hdr_fr_bl1_sity`, `#curWeatherT`) that require monitoring if `meteo.gov.ua` changes its HTML layout.
+- Zero external timezone dependencies (`zoneinfo` is stdlib on Python `>=3.9`).
 
-- Validate all external inputs (paths, CLI flags, XML/HTML payloads, JSON frames) before processing.
-- Reject untrusted path traversal segments and avoid dynamic code evaluation (`eval`/`exec`).
-- Pin explicit timeouts on any optional network operations (`<= 15` seconds by default).
-- Enforce deterministic sorting when emitting CSV, JSON, or Markdown artifacts to prevent noisy diffs.
-- Never embed credentials, tokens, or personal data in fixtures, logs, or committed configuration files.
+## 7. Verification Summary
 
-## Troubleshooting Matrix
-
-| Symptom | Likely Cause | Resolution |
-| :--- | :--- | :--- |
-| ImportError on optional dependency | Extra not installed in active venv | Install optional extra or run pure-stdlib fallback |
-| Unexpected empty output | Input file empty or format mismatch | Run bundled quickstart fixture to verify parser |
-| Test failure after local edit | Behavior drift or broken contract | Inspect `pytest -q` traceback and restore invariant |
-| Slow execution on large file | Unbounded input or missing Rust build | Build optional Rust core or split large batch |
-
-## Changelog & Versioning Guidance
-
-- Follow Semantic Versioning (`MAJOR.MINOR.PATCH`) for CLI flags, public Python APIs, and output schemas.
-- Document every breaking change in `CHANGELOG.md` before tagging a release.
+- Run `python examples/quickstart.py` to test offline HTML parsing with zero network calls.
+- Run `pytest` inside `tests/` to verify parser and timestamp behavior.
